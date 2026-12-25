@@ -12,6 +12,11 @@ use std::time::{Duration, Instant};
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_OUTPUT: u64 = 1024 * 1024;
 
+/// The built-in sections, which custom facts cannot replace.
+const RESERVED: [&str; 9] = [
+    "os", "kernel", "cpu", "memory", "network", "mounts", "disks", "hardware", "system",
+];
+
 type Facts = Map<String, Value>;
 
 pub fn collect(dir: &Path) -> (Facts, Warnings) {
@@ -24,7 +29,7 @@ fn collect_within(dir: &Path, timeout: Duration) -> (Facts, Warnings) {
     let files = match files(dir) {
         Ok(files) => files,
         Err(e) => {
-            warnings.add("custom", e);
+            warnings.add(&dir.to_string_lossy(), e);
             return (facts, warnings);
         }
     };
@@ -37,20 +42,17 @@ fn collect_within(dir: &Path, timeout: Duration) -> (Facts, Warnings) {
         running.into_iter().map(|t| t.join().unwrap()).collect()
     });
     for (file, result) in files.iter().zip(results) {
-        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        let file = file.to_string_lossy();
         match result {
             Ok(loaded) => {
                 for (key, value) in loaded {
                     if facts.contains_key(&key) {
-                        warnings.add(
-                            "custom",
-                            format!("{name}: replaces '{key}' from an earlier file"),
-                        );
+                        warnings.add(&file, format!("replaces '{key}' from an earlier file"));
                     }
                     facts.insert(key, value);
                 }
             }
-            Err(e) => warnings.add("custom", format!("{name}: {e}")),
+            Err(e) => warnings.add(&file, e),
         }
     }
     (facts, warnings)
@@ -133,9 +135,12 @@ fn parse_json(text: &str) -> crate::Result<Facts> {
 }
 
 fn as_facts(value: Value) -> crate::Result<Facts> {
-    match value {
-        Value::Object(facts) => Ok(facts),
-        _ => Err("must be a mapping of fact names to values".into()),
+    let Value::Object(facts) = value else {
+        return Err("must be a mapping of fact names to values".into());
+    };
+    match RESERVED.iter().find(|name| facts.contains_key(**name)) {
+        Some(name) => Err(format!("ignored, it sets the built-in fact '{name}'")),
+        None => Ok(facts),
     }
 }
 
@@ -365,12 +370,45 @@ mod tests {
     }
 
     #[test]
+    fn built_in_names_are_reserved_and_the_rest_serialize_beside_them() {
+        let mut facts = crate::Facts {
+            os: Some(Default::default()),
+            kernel: Some(Default::default()),
+            cpu: Some(Default::default()),
+            memory: Some(Default::default()),
+            network: Some(Default::default()),
+            mounts: Some(Default::default()),
+            disks: Some(Default::default()),
+            hardware: Some(Default::default()),
+            system: Some(Default::default()),
+            custom: Facts::new(),
+        };
+        let json = serde_json::to_value(&facts).unwrap();
+        let mut names: Vec<_> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        let mut reserved = RESERVED.to_vec();
+        names.sort();
+        reserved.sort();
+        assert_eq!(names, reserved);
+
+        facts.custom.insert("role".into(), json!("web"));
+        let json = serde_json::to_value(&facts).unwrap();
+        assert_eq!(json["role"], "web");
+        assert_eq!(serde_json::from_value::<crate::Facts>(json).unwrap(), facts);
+    }
+
+    #[test]
     fn files_merge_by_name() {
         let dir = tempfile::tempdir().unwrap();
         for (name, text) in [
             ("a.yaml", "role: web\nsite: oslo\n"),
             ("b.json", "{\"role\": \"db\"}"),
             ("c.json", "{oops"),
+            ("d.yaml", "os: mine\nother: 1\n"),
             (".hidden.yaml", "hidden: true"),
             ("a.yaml.rpmsave", "old: true"),
         ] {
@@ -379,9 +417,11 @@ mod tests {
         let (facts, warnings) = collect(dir.path());
         assert_eq!(Value::Object(facts), json!({"role": "db", "site": "oslo"}));
         let messages: Vec<_> = warnings.0.iter().map(|w| w.message.as_str()).collect();
-        assert_eq!(messages[0], "b.json: replaces 'role' from an earlier file");
-        assert!(messages[1].starts_with("c.json: not valid JSON"));
-        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0], "replaces 'role' from an earlier file");
+        assert!(messages[1].starts_with("not valid JSON"));
+        assert_eq!(messages[2], "ignored, it sets the built-in fact 'os'");
+        assert_eq!(messages.len(), 3);
+        assert!(warnings.0[0].fact.ends_with("b.json"));
 
         let (facts, warnings) = collect(&dir.path().join("missing"));
         assert!(facts.is_empty() && warnings.0.is_empty());
@@ -482,7 +522,9 @@ mod tests {
             ];
             assert_eq!(warnings.0.len(), expected.len(), "{:?}", warnings.0);
             for (warning, start) in warnings.0.iter().zip(expected) {
-                assert!(warning.message.starts_with(start), "{warning}");
+                let (name, message) = start.split_once(": ").unwrap();
+                assert!(warning.fact.ends_with(name), "{warning}");
+                assert!(warning.message.starts_with(message), "{warning}");
             }
         }
 

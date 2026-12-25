@@ -39,9 +39,10 @@ facts! {
         #[serde(skip_serializing_if = "Option::is_none")]
         pub system: Option<System>,
         /// Facts supplied by the administrator, see
-        /// [`collect_with_custom`](crate::collect_with_custom).
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub custom: Option<serde_json::Map<String, serde_json::Value>>,
+        /// [`collect_with_custom`](crate::collect_with_custom). They serialize beside
+        /// the sections above, whose names they cannot use.
+        #[serde(flatten)]
+        pub custom: serde_json::Map<String, serde_json::Value>,
     }
 
     /// The operating system or distribution.

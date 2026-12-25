@@ -47,7 +47,8 @@ pub struct Collected {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub struct Warning {
-    /// A section (`network`) or a value inside one (`hardware.serial_number`).
+    /// A section (`network`), a value inside one (`hardware.serial_number`) or the path
+    /// of a custom fact file.
     pub fact: String,
     pub message: String,
 }
@@ -117,7 +118,8 @@ pub fn collect() -> Collected {
     Collected { facts, warnings }
 }
 
-/// Gather all facts plus the custom ones in `dir`, which end up in [`Facts::custom`].
+/// Gather all facts plus the custom ones in `dir`, which end up in [`Facts::custom`]
+/// and beside the built-in sections in the serialized facts.
 ///
 /// Each file in `dir` holds one mapping of facts, and the file name does not matter:
 ///
@@ -126,13 +128,18 @@ pub fn collect() -> Collected {
 /// - Other executable files are run, all at once and for at most ten seconds, and must
 ///   print YAML or JSON. On Windows these are `.exe`, `.com`, `.bat`, `.cmd` and `.ps1`.
 ///
-/// A file that cannot be used is skipped with a warning. So is one that someone other
-/// than root or the current user could change, except on Windows, where permissions are
-/// **not** checked. If two files set the same fact, the last by file name wins, with a
-/// warning. A missing `dir` means no custom facts.
+/// These files are skipped with a warning:
+///
+/// - one that fails, takes too long or does not hold valid facts;
+/// - one that sets the name of a built-in section, even one missing on this system;
+/// - one that someone other than root or the current user could change. This is **not**
+///   checked on Windows.
+///
+/// If two files set the same fact, the last by file name wins, with a warning. A missing
+/// `dir` means no custom facts.
 pub fn collect_with_custom(dir: &std::path::Path) -> Collected {
     let (mut collected, (custom, warnings)) = rayon::join(collect, || custom::collect(dir));
-    collected.facts.custom = Some(custom);
+    collected.facts.custom = custom;
     collected.warnings.extend(warnings.0);
     collected.warnings.sort();
     collected

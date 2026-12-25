@@ -52,11 +52,11 @@ Run as root or an administrator for complete results.
 
 ## Custom facts
 
-`fact_rs::collect_with_custom(dir)` and `factrs --custom DIR` add your own facts under
-`custom`. Each file in the directory holds one mapping:
+`fact_rs::collect_with_custom(dir)` and `factrs --custom DIR` add your own facts beside the
+built-in sections. Each file in the directory holds one mapping:
 
 ```yaml
-# role.yaml -> facts.custom.role is "web"
+# role.yaml
 role: web
 ```
 
@@ -64,6 +64,7 @@ role: web
   trailing commas. As in Puppet and Ansible, an unquoted YAML `yes` or `no` is a boolean.
 - Other executable files are run and must print YAML or JSON. They run in parallel, on
   every collection, for at most 10 seconds. They must not change the system.
+- A file that sets the name of a built-in section, such as `os`, is ignored with a warning.
 - The file name does not matter. If two files set the same fact, the last by name wins,
   with a warning.
 - A file that fails is skipped with a warning. So is one that someone other than root or

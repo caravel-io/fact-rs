@@ -2,6 +2,7 @@
 
 use crate::Warnings;
 use serde_json::{Map, Value};
+use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -41,18 +42,20 @@ fn collect_within(dir: &Path, timeout: Duration) -> (Facts, Warnings) {
             .collect();
         running.into_iter().map(|t| t.join().unwrap()).collect()
     });
+    let mut origins = HashMap::new();
     for (file, result) in files.iter().zip(results) {
-        let file = file.to_string_lossy();
+        let path = file.to_string_lossy();
         match result {
             Ok(loaded) => {
                 for (key, value) in loaded {
-                    if facts.contains_key(&key) {
-                        warnings.add(&file, format!("replaces '{key}' from an earlier file"));
+                    let name = file.file_name().unwrap_or_default().to_string_lossy();
+                    if let Some(earlier) = origins.insert(key.clone(), name) {
+                        warnings.add(&path, format!("replaces '{key}' from {earlier}"));
                     }
                     facts.insert(key, value);
                 }
             }
-            Err(e) => warnings.add(&file, e),
+            Err(e) => warnings.add(&path, e),
         }
     }
     (facts, warnings)
@@ -417,7 +420,7 @@ mod tests {
         let (facts, warnings) = collect(dir.path());
         assert_eq!(Value::Object(facts), json!({"role": "db", "site": "oslo"}));
         let messages: Vec<_> = warnings.0.iter().map(|w| w.message.as_str()).collect();
-        assert_eq!(messages[0], "replaces 'role' from an earlier file");
+        assert_eq!(messages[0], "replaces 'role' from a.yaml");
         assert!(messages[1].starts_with("not valid JSON"));
         assert_eq!(messages[2], "ignored, it sets the built-in fact 'os'");
         assert_eq!(messages.len(), 3);

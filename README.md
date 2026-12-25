@@ -2,10 +2,54 @@
 
 System facts, shipped to your door!
 
-> [!WARNING]
-> This crate is still WIP.
+`fact-rs` gathers mostly static facts about a system, the kind you would automate or take
+inventory against, in the same shape on Linux, macOS and Windows. It is used by
+[Caravel](https://github.com/caravel-io/caravel), and works in any Rust project or through
+the `factrs` command.
 
+It runs no external programs and makes no network requests.
 
 ## Usage
 
-`fact-rs` gathers information about your system and builds it into structured data. It's primarily used for [Caravel](https://github.com/caravel-io/caravel), but can be used in any rust project by adding the `fact-rs` crate, or used with the `factrs` CLI command.
+```sh
+factrs --pretty
+```
+
+```rust
+let collected = fact_rs::collect();
+for warning in &collected.warnings {
+    eprintln!("warning: {warning}");
+}
+println!("{:?}", collected.facts.os);
+```
+
+Library users can drop the command-line dependencies with `default-features = false`.
+Run as root or an administrator for complete results.
+
+## Facts
+
+| Section | Contents |
+|---|---|
+| `os` | `family`, `id`, `id_like`, `name`, `pretty_name`, `version`, `version_major`, `version_minor`, `codename` |
+| `kernel` | `name`, `release`, `arch` |
+| `cpu` | `model`, `sockets`, `physical_cores`, `logical_cores` |
+| `memory` | `total_bytes`, `swap_total_bytes` |
+| `network` | `hostname`, `domain`, `fqdn`, `default_ipv4` and `default_ipv6` (`interface`, `address`, `gateway`), `interfaces` by name (`type`, `mac`, `mtu`, `ipv4`, `ipv6`) |
+| `mounts` | by path: `device`, `filesystem`, `options`, `size_bytes` |
+| `disks` | by name: `model`, `size_bytes`, `type` |
+| `hardware` | `manufacturer`, `product`, `serial_number`, `uuid`, `bios_version` |
+| `system` | `boot_time`, `timezone`, `service_manager`, `package_manager`, `virtualization` (`kind`, `type`), `selinux`, `apparmor`, `fips_enabled` |
+
+`src/facts.rs` describes each value.
+
+- A section that cannot be read is omitted, with a warning.
+- A single value that cannot be read, or does not apply to the system, is `null`.
+- Not available yet: `disks` and `cpu.sockets` on macOS and Windows. Swap is null on
+  macOS, which resizes it constantly.
+- Values that change all the time, such as free memory and load, are left out on purpose.
+- User names and passwords are removed from mount options and devices. Hardware serial
+  numbers, MAC addresses and IP addresses are included.
+
+## License
+
+Apache-2.0

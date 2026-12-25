@@ -1,34 +1,43 @@
 [package]
 name = "fact-rs"
-version = "0.1.4"
+version = "0.2.0"
 edition = "2024"
+rust-version = "1.95"
 description = "System facts, shipped to your door!"
 repository = "https://github.com/caravel-io/fact-rs"
 readme = "README.md"
-keywords = ["facts", "system", "information"]
-categories = ["command-line-utilities"]
-exclude = ["sample/", "Vagrantfile"]
-license = "GPL-2.0-or-later"
+keywords = ["facts", "system", "information", "inventory"]
+categories = ["command-line-utilities", "os"]
+include = ["src/", "data/", "README.md", "CHANGELOG.md", "LICENSE"]
+license = "Apache-2.0"
 
 [[bin]]
 name = "factrs"
 path = "src/main.rs"
+required-features = ["cli"]
 
 [lib]
 path = "src/lib.rs"
 
 [features]
 default = ["cli"]
-cli = ["dep:tracing-subscriber"]
+cli = ["dep:clap"]
 
 [dependencies]
-anyhow = "1.0.102"
-clap = { version = "4.6.0", features = ["derive"] }
+clap = { version = "4.6.0", features = ["derive"], optional = true }
+netdev = { version = "0.48.1", default-features = false, features = ["gateway"] }
 rayon = "1.11.0"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.7", features = ["fs", "system"] }
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+sysinfo = { version = "0.40.5", default-features = false, features = ["disk", "system"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"

@@ -1,23 +1,35 @@
-use anyhow::Result;
 use clap::Parser;
-use fact_rs;
+use std::io::{self, Write};
+use std::process::ExitCode;
 
+/// Print facts about this system as JSON. Anything that could not be read is a warning
+/// on standard error.
 #[derive(Parser)]
-#[command(version, about, long_about = None)]
+#[command(version)]
 struct Cli {
+    /// Indent the output
     #[arg(short, long)]
-    debug: bool,
+    pretty: bool,
 }
 
-fn main() -> Result<()> {
+fn main() -> ExitCode {
     let cli = Cli::parse();
-
-    if cli.debug {
-        tracing_subscriber::fmt()
-            .with_writer(std::io::stderr)
-            .init();
+    let collected = fact_rs::collect();
+    for warning in &collected.warnings {
+        eprintln!("warning: {warning}");
     }
-
-    fact_rs::run()?;
-    Ok(())
+    let json = if cli.pretty {
+        serde_json::to_string_pretty(&collected.facts)
+    } else {
+        serde_json::to_string(&collected.facts)
+    }
+    .expect("facts are plain data");
+    match writeln!(io::stdout(), "{json}") {
+        // The reader has seen enough, as in `factrs | head`.
+        Err(e) if e.kind() != io::ErrorKind::BrokenPipe => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+        _ => ExitCode::SUCCESS,
+    }
 }

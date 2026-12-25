@@ -66,8 +66,8 @@ role: web
 - Other executable files are run and must print YAML or JSON. They run in parallel, on
   every collection, for at most 10 seconds. They must not change the system.
 - A file that sets the name of a built-in section, such as `os`, is ignored with a warning.
-- The file name does not matter. If two files set the same fact, the last one wins, with a
-  warning: later directories over earlier ones, then by file name.
+- The file name does not matter. Later directories override earlier ones. If two files
+  in one directory set the same fact, the last by name wins, with a warning.
 - A file that fails is skipped with a warning. So is one that someone other than root or
   the current user could change. **On Windows permissions are not checked**, so restrict
   the directory yourself.

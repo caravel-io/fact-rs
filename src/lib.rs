@@ -135,8 +135,8 @@ pub fn collect() -> Collected {
 /// - one that someone other than root or the current user could change. This is **not**
 ///   checked on Windows.
 ///
-/// If two files set the same fact, the last one wins, with a warning. Files are ordered
-/// by directory as given, then by name. A missing directory holds no custom facts.
+/// Later directories override earlier ones. If two files in one directory set the same
+/// fact, the last by name wins, with a warning. A missing directory holds no custom facts.
 ///
 /// ```
 /// let collected = fact_rs::collect_with_custom(&["/etc/site/facts.d", "/etc/team/facts.d"]);

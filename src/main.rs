@@ -11,7 +11,7 @@ struct Cli {
     #[arg(short, long)]
     pretty: bool,
     /// Add the custom facts from this directory: YAML and JSON files, and programs that
-    /// print either. Repeat it for more directories; later ones win
+    /// print either. Repeat it for more directories; later ones override earlier ones
     #[arg(short, long, value_name = "DIR")]
     custom: Vec<std::path::PathBuf>,
 }

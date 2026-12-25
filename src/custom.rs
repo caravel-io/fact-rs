@@ -48,7 +48,11 @@ fn collect_within(dirs: &[&Path], timeout: Duration) -> (Facts, Warnings) {
         match result {
             Ok(loaded) => {
                 for (key, value) in loaded {
-                    if let Some(earlier) = origins.insert(key.clone(), path.clone()) {
+                    // Overriding an earlier directory is what several are for.
+                    if let Some(earlier) = origins.insert(key.clone(), file)
+                        && earlier.parent() == file.parent()
+                    {
+                        let earlier = earlier.display();
                         warnings.add(&path, format!("replaces '{key}' from {earlier}"));
                     }
                     facts.insert(key, value);
@@ -444,8 +448,7 @@ mod tests {
         let missing = root.path().join("missing");
         let (facts, warnings) = collect(&[&one, &missing, &two]);
         assert_eq!(Value::Object(facts), json!({"role": "db", "site": "oslo"}));
-        assert_eq!(warnings.0.len(), 1);
-        assert!(warnings.0[0].message.ends_with("z.yaml"));
+        assert!(warnings.0.is_empty(), "{:?}", warnings.0);
         let (facts, _) = collect(&[&two, &one]);
         assert_eq!(facts["role"], "web");
     }

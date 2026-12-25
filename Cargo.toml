@@ -7,6 +7,7 @@ repository = "https://github.com/caravel-io/fact-rs"
 readme = "README.md"
 keywords = ["facts", "system", "information"]
 categories = ["command-line-utilities"]
+exclude = ["sample/", "Vagrantfile"]
 license = "GPL-2.0-or-later"
 
 [[bin]]

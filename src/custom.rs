@@ -1,4 +1,4 @@
-//! Facts supplied by the administrator as files and programs in one directory.
+//! Facts supplied by the administrator as files and programs in directories.
 
 use crate::Warnings;
 use serde_json::{Map, Value};
@@ -20,36 +20,35 @@ const RESERVED: [&str; 9] = [
 
 type Facts = Map<String, Value>;
 
-pub fn collect(dir: &Path) -> (Facts, Warnings) {
-    collect_within(dir, TIMEOUT)
+pub fn collect(dirs: &[&Path]) -> (Facts, Warnings) {
+    collect_within(dirs, TIMEOUT)
 }
 
-fn collect_within(dir: &Path, timeout: Duration) -> (Facts, Warnings) {
+fn collect_within(dirs: &[&Path], timeout: Duration) -> (Facts, Warnings) {
     let mut facts = Facts::new();
     let mut warnings = Warnings::default();
-    let files = match files(dir) {
-        Ok(files) => files,
-        Err(e) => {
-            warnings.add(&dir.to_string_lossy(), e);
-            return (facts, warnings);
+    let mut all = vec![];
+    for dir in dirs {
+        match files(dir) {
+            Ok(files) => all.extend(files),
+            Err(e) => warnings.add(&dir.to_string_lossy(), e),
         }
-    };
+    }
     // A thread each: they mostly wait for programs, so the CPU count is no limit.
     let results: Vec<_> = thread::scope(|s| {
-        let running: Vec<_> = files
+        let running: Vec<_> = all
             .iter()
             .map(|file| s.spawn(move || load(file, timeout)))
             .collect();
         running.into_iter().map(|t| t.join().unwrap()).collect()
     });
     let mut origins = HashMap::new();
-    for (file, result) in files.iter().zip(results) {
+    for (file, result) in all.iter().zip(results) {
         let path = file.to_string_lossy();
         match result {
             Ok(loaded) => {
                 for (key, value) in loaded {
-                    let name = file.file_name().unwrap_or_default().to_string_lossy();
-                    if let Some(earlier) = origins.insert(key.clone(), name) {
+                    if let Some(earlier) = origins.insert(key.clone(), path.clone()) {
                         warnings.add(&path, format!("replaces '{key}' from {earlier}"));
                     }
                     facts.insert(key, value);
@@ -417,17 +416,38 @@ mod tests {
         ] {
             fs::write(dir.path().join(name), text).unwrap();
         }
-        let (facts, warnings) = collect(dir.path());
+        let (facts, warnings) = collect(&[dir.path()]);
         assert_eq!(Value::Object(facts), json!({"role": "db", "site": "oslo"}));
         let messages: Vec<_> = warnings.0.iter().map(|w| w.message.as_str()).collect();
-        assert_eq!(messages[0], "replaces 'role' from a.yaml");
+        let a = dir.path().join("a.yaml");
+        assert_eq!(messages[0], format!("replaces 'role' from {}", a.display()));
         assert!(messages[1].starts_with("not valid JSON"));
         assert_eq!(messages[2], "ignored, it sets the built-in fact 'os'");
         assert_eq!(messages.len(), 3);
         assert!(warnings.0[0].fact.ends_with("b.json"));
 
-        let (facts, warnings) = collect(&dir.path().join("missing"));
+        let (facts, warnings) = collect(&[&dir.path().join("missing")]);
         assert!(facts.is_empty() && warnings.0.is_empty());
+    }
+
+    #[test]
+    fn later_directories_win() {
+        let root = tempfile::tempdir().unwrap();
+        let (one, two) = (root.path().join("one"), root.path().join("two"));
+        for (dir, name, text) in [
+            (&one, "z.yaml", "role: web\nsite: oslo\n"),
+            (&two, "a.yaml", "role: db\n"),
+        ] {
+            fs::create_dir(dir).unwrap();
+            fs::write(dir.join(name), text).unwrap();
+        }
+        let missing = root.path().join("missing");
+        let (facts, warnings) = collect(&[&one, &missing, &two]);
+        assert_eq!(Value::Object(facts), json!({"role": "db", "site": "oslo"}));
+        assert_eq!(warnings.0.len(), 1);
+        assert!(warnings.0[0].message.ends_with("z.yaml"));
+        let (facts, _) = collect(&[&two, &one]);
+        assert_eq!(facts["role"], "web");
     }
 
     #[cfg(windows)]
@@ -440,7 +460,7 @@ mod tests {
             "@{shell = 2} | ConvertTo-Json\r\n",
         )
         .unwrap();
-        let (facts, warnings) = collect_within(dir.path(), Duration::from_secs(60));
+        let (facts, warnings) = collect_within(&[dir.path()], Duration::from_secs(60));
         assert_eq!(
             Value::Object(facts),
             json!({"batch": 1, "shell": 2}),
@@ -474,7 +494,7 @@ mod tests {
                 "#!/bin/sh\necho '{\"json\": true}'\n",
             );
             let started = Instant::now();
-            let (facts, warnings) = collect(dir.path());
+            let (facts, warnings) = collect(&[dir.path()]);
             assert!(warnings.0.is_empty(), "{:?}", warnings.0);
             assert_eq!(facts.len(), 21);
             assert_eq!(facts["fact7"], 7);
@@ -512,7 +532,7 @@ mod tests {
             write(dir.path(), "f_open", 0o777, "#!/bin/sh\necho 'a: 1'\n");
             write(dir.path(), "g_good", 0o755, "#!/bin/sh\necho 'good: 1'\n");
             let started = Instant::now();
-            let (facts, warnings) = collect_within(dir.path(), Duration::from_secs(1));
+            let (facts, warnings) = collect_within(&[dir.path()], Duration::from_secs(1));
             assert!(started.elapsed() < Duration::from_secs(10));
             assert_eq!(Value::Object(facts), json!({"good": 1}));
             let expected = [
@@ -538,7 +558,7 @@ mod tests {
             fs::create_dir(&facts_d).unwrap();
             write(&facts_d, "a.yaml", 0o644, "a: 1\n");
             fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o777)).unwrap();
-            let (facts, warnings) = collect(&facts_d);
+            let (facts, warnings) = collect(&[&facts_d]);
             assert!(facts.is_empty());
             assert!(warnings.0[0].message.contains("writable by other users"));
         }

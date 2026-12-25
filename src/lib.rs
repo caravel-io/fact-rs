@@ -118,10 +118,10 @@ pub fn collect() -> Collected {
     Collected { facts, warnings }
 }
 
-/// Gather all facts plus the custom ones in `dir`, which end up in [`Facts::custom`]
+/// Gather all facts plus the custom ones in `dirs`, which end up in [`Facts::custom`]
 /// and beside the built-in sections in the serialized facts.
 ///
-/// Each file in `dir` holds one mapping of facts, and the file name does not matter:
+/// Each file in these directories holds one mapping of facts, and the file name does not matter:
 ///
 /// - `.yaml`, `.yml`, `.json` and `.jsonc` files are read. JSON may have comments and
 ///   trailing commas.
@@ -135,10 +135,15 @@ pub fn collect() -> Collected {
 /// - one that someone other than root or the current user could change. This is **not**
 ///   checked on Windows.
 ///
-/// If two files set the same fact, the last by file name wins, with a warning. A missing
-/// `dir` means no custom facts.
-pub fn collect_with_custom(dir: &std::path::Path) -> Collected {
-    let (mut collected, (custom, warnings)) = rayon::join(collect, || custom::collect(dir));
+/// If two files set the same fact, the last one wins, with a warning. Files are ordered
+/// by directory as given, then by name. A missing directory holds no custom facts.
+///
+/// ```
+/// let collected = fact_rs::collect_with_custom(&["/etc/site/facts.d", "/etc/team/facts.d"]);
+/// ```
+pub fn collect_with_custom(dirs: &[impl AsRef<std::path::Path>]) -> Collected {
+    let dirs: Vec<_> = dirs.iter().map(|d| d.as_ref()).collect();
+    let (mut collected, (custom, warnings)) = rayon::join(collect, || custom::collect(&dirs));
     collected.facts.custom = custom;
     collected.warnings.extend(warnings.0);
     collected.warnings.sort();

@@ -12,8 +12,8 @@ A new payload and API. Nothing from 0.1 is kept for compatibility.
 - New: OS family and version parts, default routes, every address of an interface,
   physical disks (Linux), mount sizes, hardware identity, time zone, service and package
   manager, virtualization, SELinux, AppArmor and FIPS.
-- Custom facts: `collect_with_custom()` and `factrs --custom DIR` read YAML and JSON files,
-  and run programs that print either.
+- Custom facts: `collect_with_custom()` and `factrs --custom DIR` read YAML and JSON files
+  from one or more directories, and run programs that print either.
 - The optional `schema` feature implements `schemars::JsonSchema` for the facts.
 - `uptime` is replaced by `system.boot_time`. Virtual and container mounts are left out.
 - `factrs` prints warnings to standard error. `--debug` is gone; `--pretty` is new.

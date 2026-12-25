@@ -29,9 +29,9 @@ fn parse_os_release(text: &str) -> Os {
     let name = get("NAME").unwrap_or_else(|| "Linux".into());
     Os {
         family: family(&id, &id_like),
-        pretty_name: Some(get("PRETTY_NAME").unwrap_or_else(|| name.clone())),
-        name: Some(name),
-        id: Some(id),
+        pretty_name: get("PRETTY_NAME").unwrap_or_else(|| name.clone()),
+        name,
+        id,
         id_like,
         version,
         version_major,
@@ -104,13 +104,13 @@ fn macos(version: Option<String>) -> Os {
         .map(|(_, name)| name.to_string());
     Os {
         family: Some("darwin".into()),
-        id: Some("macos".into()),
+        id: "macos".into(),
         id_like: vec![],
-        name: Some("macOS".into()),
-        pretty_name: Some(match &version {
+        name: "macOS".into(),
+        pretty_name: match &version {
             Some(v) => format!("macOS {v}"),
             None => "macOS".into(),
-        }),
+        },
         version,
         version_major,
         version_minor,
@@ -163,10 +163,10 @@ fn windows(product: &str, version: Option<String>, codename: Option<String>) -> 
         .map(str::to_string);
     Os {
         family: Some("windows".into()),
-        id: Some("windows".into()),
+        id: "windows".into(),
         id_like: vec![],
-        name: Some("Windows".into()),
-        pretty_name: Some(product),
+        name: "Windows".into(),
+        pretty_name: product,
         version,
         version_major,
         version_minor: None,
@@ -189,16 +189,16 @@ mod tests {
         assert_eq!(os.version.as_deref(), Some("24.04"));
         assert_eq!(os.version_major.as_deref(), Some("24"));
         assert_eq!(os.version_minor.as_deref(), Some("04"));
-        assert_eq!(os.pretty_name.as_deref(), Some("Ubuntu 24.04.1 LTS"));
+        assert_eq!(os.pretty_name, "Ubuntu 24.04.1 LTS");
 
         let os = parse_os_release("ID='rocky'\nID_LIKE=\"rhel centos fedora\"\nVERSION_ID=9.4");
-        assert_eq!(os.id.as_deref(), Some("rocky"));
+        assert_eq!(os.id, "rocky");
         assert_eq!(os.family.as_deref(), Some("redhat"));
         assert_eq!(os.id_like, ["rhel", "centos", "fedora"]);
 
         let os = parse_os_release("NAME=\"A \\\"B\\\"\"\n# ID=no\n");
-        assert_eq!(os.id.as_deref(), Some("linux"));
-        assert_eq!(os.name.as_deref(), Some("A \"B\""));
+        assert_eq!(os.id, "linux");
+        assert_eq!(os.name, "A \"B\"");
         assert_eq!(os.version, None);
         assert_eq!(os.version_major, None);
     }
@@ -223,7 +223,7 @@ mod tests {
             Some("10.0.26200".into()),
             Some("25H2".into()),
         );
-        assert_eq!(os.pretty_name.as_deref(), Some("Windows 11 Pro"));
+        assert_eq!(os.pretty_name, "Windows 11 Pro");
         assert_eq!(os.version_major.as_deref(), Some("11"));
         assert_eq!(os.codename.as_deref(), Some("25H2"));
         let os = windows("Windows 10 Pro", Some("10.0.19045".into()), None);

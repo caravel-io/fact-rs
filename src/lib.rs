@@ -157,11 +157,11 @@ mod tests {
         eprintln!("{warnings:#?}");
 
         let os = facts.os.as_ref().expect("os");
-        assert!(os.id.is_some() && os.pretty_name.is_some());
+        assert!(!os.id.is_empty() && !os.pretty_name.is_empty());
         let kernel = facts.kernel.as_ref().expect("kernel");
         assert!(["linux", "darwin", "windows"].contains(&kernel.name.as_str()));
-        assert!(["x86_64", "aarch64"].contains(&kernel.arch.as_deref().unwrap()));
-        assert!(facts.cpu.as_ref().expect("cpu").logical_cores.unwrap() > 0);
+        assert!(["x86_64", "aarch64"].contains(&kernel.arch.as_str()));
+        assert!(facts.cpu.as_ref().expect("cpu").logical_cores > 0);
         assert!(facts.memory.as_ref().expect("memory").total_bytes > 1 << 26);
         let network = facts.network.as_ref().expect("network");
         assert!(network.hostname.is_some());

@@ -37,6 +37,9 @@ mod linux {
             );
             logical = fields(&cpuinfo, "processor").count();
         }
+        if logical == 0 {
+            return Err("no processors in /sys or /proc/cpuinfo".into());
+        }
         // Some ARM systems report -1 for an unknown package.
         let sockets = packages.len() as u32;
         let known = |n: u32| (n > 0).then_some(n);
@@ -44,7 +47,7 @@ mod linux {
             model: model(&cpuinfo),
             sockets: known(sockets).filter(|_| !packages.contains("-1")),
             physical_cores: known(cores.len() as u32),
-            logical_cores: known(logical as u32),
+            logical_cores: logical as u32,
         })
     }
 
@@ -106,7 +109,7 @@ mod linux {
             assert_eq!(cpu.model.as_deref(), Some("Intel(R) Xeon(R) Gold"));
             assert_eq!(cpu.sockets, Some(2));
             assert_eq!(cpu.physical_cores, Some(4));
-            assert_eq!(cpu.logical_cores, Some(8));
+            assert_eq!(cpu.logical_cores, 8);
         }
 
         #[test]
@@ -124,7 +127,7 @@ mod linux {
             let root = cpuinfo("processor : 0\nprocessor : 1\n");
             let mut warnings = Warnings::default();
             let cpu = collect(root.path(), &mut warnings).unwrap();
-            assert_eq!(cpu.logical_cores, Some(2));
+            assert_eq!(cpu.logical_cores, 2);
             assert_eq!(cpu.physical_cores, None);
             assert_eq!(warnings.0.len(), 1);
         }
@@ -143,6 +146,6 @@ pub fn collect(_: &mut Warnings) -> Result<Cpu> {
         physical_cores: sysinfo::System::physical_core_count()
             .ok()
             .map(|n| n as u32),
-        logical_cores: Some(cpus.len() as u32),
+        logical_cores: cpus.len() as u32,
     })
 }

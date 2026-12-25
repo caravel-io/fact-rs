@@ -14,6 +14,7 @@ A new payload and API. Nothing from 0.1 is kept for compatibility.
   manager, virtualization, SELinux, AppArmor and FIPS.
 - Custom facts: `collect_with_custom()` and `factrs --custom DIR` read YAML and JSON files,
   and run programs that print either.
+- The optional `schema` feature implements `schemars::JsonSchema` for the facts.
 - `uptime` is replaced by `system.boot_time`. Virtual and container mounts are left out.
 - `factrs` prints warnings to standard error. `--debug` is gone; `--pretty` is new.
 - The license is now Apache-2.0. Rust 1.95 or later is required.

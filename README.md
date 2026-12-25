@@ -50,6 +50,27 @@ Run as root or an administrator for complete results.
 - User names and passwords are removed from mount options and devices. Hardware serial
   numbers, MAC addresses and IP addresses are included.
 
+## Custom facts
+
+`fact_rs::collect_with_custom(dir)` and `factrs --custom DIR` add your own facts under
+`custom`. Each file in the directory holds one mapping:
+
+```yaml
+# role.yaml -> facts.custom.role is "web"
+role: web
+```
+
+- `.yaml`, `.yml`, `.json` and `.jsonc` files are read. JSON may have comments and
+  trailing commas. As in Puppet and Ansible, an unquoted YAML `yes` or `no` is a boolean.
+- Other executable files are run and must print YAML or JSON. They run in parallel, on
+  every collection, for at most 10 seconds. They must not change the system.
+- The file name does not matter. If two files set the same fact, the last by name wins,
+  with a warning.
+- A file that fails is skipped with a warning. So is one that someone other than root or
+  the current user could change. **On Windows permissions are not checked**, so restrict
+  the directory yourself.
+- Do not put secrets here: facts end up in reports.
+
 ## License
 
 Apache-2.0

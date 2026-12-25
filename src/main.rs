@@ -10,11 +10,18 @@ struct Cli {
     /// Indent the output
     #[arg(short, long)]
     pretty: bool,
+    /// Add the custom facts from this directory: YAML and JSON files, and programs that
+    /// print either
+    #[arg(short, long, value_name = "DIR")]
+    custom: Option<std::path::PathBuf>,
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let collected = fact_rs::collect();
+    let collected = match &cli.custom {
+        Some(dir) => fact_rs::collect_with_custom(dir),
+        None => fact_rs::collect(),
+    };
     for warning in &collected.warnings {
         eprintln!("warning: {warning}");
     }

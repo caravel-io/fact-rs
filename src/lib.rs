@@ -18,6 +18,7 @@
 //! hardware serial numbers.
 
 mod cpu;
+mod custom;
 mod disks;
 mod facts;
 mod hardware;
@@ -114,6 +115,27 @@ pub fn collect() -> Collected {
     let mut warnings = warnings.into_inner().unwrap();
     warnings.sort();
     Collected { facts, warnings }
+}
+
+/// Gather all facts plus the custom ones in `dir`, which end up in [`Facts::custom`].
+///
+/// Each file in `dir` holds one mapping of facts, and the file name does not matter:
+///
+/// - `.yaml`, `.yml`, `.json` and `.jsonc` files are read. JSON may have comments and
+///   trailing commas.
+/// - Other executable files are run, all at once and for at most ten seconds, and must
+///   print YAML or JSON. On Windows these are `.exe`, `.com`, `.bat`, `.cmd` and `.ps1`.
+///
+/// A file that cannot be used is skipped with a warning. So is one that someone other
+/// than root or the current user could change, except on Windows, where permissions are
+/// **not** checked. If two files set the same fact, the last by file name wins, with a
+/// warning. A missing `dir` means no custom facts.
+pub fn collect_with_custom(dir: &std::path::Path) -> Collected {
+    let (mut collected, (custom, warnings)) = rayon::join(collect, || custom::collect(dir));
+    collected.facts.custom = Some(custom);
+    collected.warnings.extend(warnings.0);
+    collected.warnings.sort();
+    collected
 }
 
 #[cfg(test)]

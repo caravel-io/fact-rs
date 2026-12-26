@@ -17,6 +17,19 @@
 //! Run as root (or an administrator) for complete results: Linux only lets root read
 //! hardware serial numbers.
 
+// Failures must be warnings or errors, not panics. Tests are free to panic.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::print_stdout,
+        clippy::print_stderr
+    )
+)]
+
 mod cpu;
 mod custom;
 mod disks;
@@ -32,7 +45,7 @@ mod util;
 
 pub use facts::*;
 
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 /// The result of [`collect`].
 #[derive(Debug, Clone, Default)]
@@ -91,7 +104,9 @@ pub fn collect() -> Collected {
             Ok(value) => *section = Some(value),
             Err(message) => warnings.add(name, message),
         }
-        all.lock().unwrap().extend(warnings.0);
+        all.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(warnings.0);
     }
 
     rayon::scope(|s| {
@@ -113,7 +128,9 @@ pub fn collect() -> Collected {
         s.spawn(|_| fill(&mut facts.system, "system", &warnings, system::collect));
     });
 
-    let mut warnings = warnings.into_inner().unwrap();
+    let mut warnings = warnings
+        .into_inner()
+        .unwrap_or_else(PoisonError::into_inner);
     warnings.sort();
     Collected { facts, warnings }
 }

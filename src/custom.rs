@@ -40,7 +40,13 @@ fn collect_within(dirs: &[&Path], timeout: Duration) -> (Facts, Warnings) {
             .iter()
             .map(|file| s.spawn(move || load(file, timeout)))
             .collect();
-        running.into_iter().map(|t| t.join().unwrap()).collect()
+        running
+            .into_iter()
+            .map(|t| {
+                t.join()
+                    .unwrap_or_else(|_| Err("could not be read: internal error".into()))
+            })
+            .collect()
     });
     let mut origins = HashMap::new();
     for (file, result) in all.iter().zip(results) {
@@ -295,8 +301,12 @@ fn run(mut command: Command, timeout: Duration) -> crate::Result<String> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("could not be run: {e}"))?;
-    let stdout = read_in_background(child.stdout.take().unwrap());
-    let stderr = read_in_background(child.stderr.take().unwrap());
+    let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
+        kill(&mut child);
+        return Err("its output could not be read".into());
+    };
+    let stdout = read_in_background(stdout);
+    let stderr = read_in_background(stderr);
 
     let timed_out = || format!("did not finish within {} seconds", timeout.as_secs_f32());
     let left = || deadline.saturating_duration_since(Instant::now());

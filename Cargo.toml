@@ -25,6 +25,9 @@ cli = ["dep:clap"]
 # Implements schemars::JsonSchema for the facts.
 schema = ["dep:schemars"]
 
+[lints.rust]
+unsafe_code = "forbid"
+
 [dependencies]
 clap = { version = "4.6.0", features = ["derive"], optional = true }
 netdev = { version = "0.48.1", default-features = false, features = ["gateway"] }

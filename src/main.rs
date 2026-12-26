@@ -1,3 +1,16 @@
+// Failures must be warnings or errors, not panics. Tests are free to panic.
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unreachable,
+        clippy::print_stdout,
+        clippy::print_stderr
+    )
+)]
+
 use clap::Parser;
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -16,22 +29,29 @@ struct Cli {
     custom: Vec<std::path::PathBuf>,
 }
 
+/// Unlike `eprintln!`, this cannot panic.
+fn complain(message: std::fmt::Arguments) {
+    let _ = writeln!(io::stderr(), "{message}");
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let collected = fact_rs::collect_with_custom(&cli.custom);
     for warning in &collected.warnings {
-        eprintln!("warning: {warning}");
+        complain(format_args!("warning: {warning}"));
     }
     let json = if cli.pretty {
         serde_json::to_string_pretty(&collected.facts)
     } else {
         serde_json::to_string(&collected.facts)
-    }
-    .expect("facts are plain data");
-    match writeln!(io::stdout(), "{json}") {
+    };
+    let written = json
+        .map_err(io::Error::from)
+        .and_then(|json| writeln!(io::stdout(), "{json}"));
+    match written {
         // The reader has seen enough, as in `factrs | head`.
         Err(e) if e.kind() != io::ErrorKind::BrokenPipe => {
-            eprintln!("error: {e}");
+            complain(format_args!("error: {e}"));
             ExitCode::FAILURE
         }
         _ => ExitCode::SUCCESS,

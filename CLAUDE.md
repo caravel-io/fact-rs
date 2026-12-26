@@ -37,6 +37,7 @@ and jq. CI runs it, and runs the tests on Linux, macOS and Windows.
 ## Design rules
 
 - Keep it simple and easy to maintain.
+- No `unsafe` code, and no `unwrap`, `expect` or panics outside tests. Lints enforce this.
 - Collect facts worth automating or taking inventory against, not everything. Leave out
   values that change all the time, such as free memory, used space and load.
 - Use the same keys on every platform. Sizes are in bytes.

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-25)
 
 A new payload and API. Nothing from 0.1 is kept for compatibility.
 

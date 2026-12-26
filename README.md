@@ -4,7 +4,7 @@ System facts, shipped to your door!
 
 `fact-rs` gathers mostly static facts about a system, the kind you would automate or take
 inventory against, in the same shape on Linux, macOS and Windows. It is used by
-[Caravel](https://github.com/caravel-io/caravel), and works in any Rust project or through
+Caravel, and works in any Rust project or through
 the `factrs` command.
 
 It runs no external programs and makes no network requests.

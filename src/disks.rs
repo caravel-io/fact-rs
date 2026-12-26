@@ -6,9 +6,10 @@ pub fn collect(_: &mut Warnings) -> Result<BTreeMap<String, Disk>> {
     linux(std::path::Path::new("/sys/block"))
 }
 
+/// macOS only lists its disks through `unsafe` functions or external programs.
 #[cfg(not(target_os = "linux"))]
 pub fn collect(_: &mut Warnings) -> Result<BTreeMap<String, Disk>> {
-    Err("not supported on this platform yet".into())
+    Ok(BTreeMap::new())
 }
 
 #[cfg(target_os = "linux")]

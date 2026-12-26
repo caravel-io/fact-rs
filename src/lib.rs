@@ -12,7 +12,8 @@
 //! Collecting never fails. A section that cannot be read is omitted (`None`) and a
 //! single value that cannot be read is null; [`Collected::warnings`] says why. What every
 //! system has, such as a host name, is never null. A value that does not apply to the system,
-//! such as swap on macOS, is null without a warning. No external programs are run and no network requests are made.
+//! such as swap on macOS, or that only root can read, is null without a warning. A warning
+//! means that something is wrong. No external programs are run and no network requests are made.
 //!
 //! Run as root (or an administrator) for complete results: Linux only lets root read
 //! hardware serial numbers.

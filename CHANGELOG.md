@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 (2026-12-26)
+
+A warning now means that something is wrong. These are silent:
+
+- `disks` on macOS and Windows. It is empty there; it was missing.
+- `hardware` on systems without firmware information, such as containers. Its values are null;
+  the section was missing.
+- Hardware values and mount sizes that only root can read.
+- A CPU topology that a container hides.
+
 ## 0.3.0 (2026-12-26)
 
 These are no longer optional, so they are never null:

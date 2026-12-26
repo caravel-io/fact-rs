@@ -20,6 +20,8 @@ pub fn collect(warnings: &mut Warnings) -> Result<BTreeMap<String, Mount>> {
             }
             match rustix::fs::statvfs(path) {
                 Ok(s) => mount.size_bytes = Some(s.f_blocks * s.f_frsize),
+                // Only root may look at some, such as those of FUSE.
+                Err(rustix::io::Errno::ACCESS | rustix::io::Errno::PERM) => {}
                 Err(e) => warnings.add("mounts", format!("size of {location}: {e}")),
             }
         }

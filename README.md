@@ -47,7 +47,7 @@ Run as root or an administrator for complete results.
   `kernel`, `network.hostname` and `fqdn`, `system.boot_time`, `selinux`, `apparmor` and
   `fips_enabled`. If one cannot be read, its section is omitted.
 - Any other value that cannot be read, or does not apply to the system, is `null`.
-- Not available yet: `disks` and `cpu.sockets` on macOS and Windows. Swap is null on
+- Only on Linux: `disks`, which is empty elsewhere, and `cpu.sockets`. Swap is null on
   macOS, which resizes it constantly.
 - Values that change all the time, such as free memory and load, are left out on purpose.
 - User names and passwords are removed from mount options and devices. Hardware serial

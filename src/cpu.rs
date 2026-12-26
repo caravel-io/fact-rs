@@ -1,8 +1,8 @@
 use crate::{Cpu, Result, Warnings};
 
 #[cfg(target_os = "linux")]
-pub fn collect(warnings: &mut Warnings) -> Result<Cpu> {
-    linux::collect(std::path::Path::new("/"), warnings)
+pub fn collect(_: &mut Warnings) -> Result<Cpu> {
+    linux::collect(std::path::Path::new("/"))
 }
 
 #[cfg(target_os = "linux")]
@@ -11,7 +11,7 @@ mod linux {
     use crate::util::read;
     use std::{collections::HashSet, fs, path::Path};
 
-    pub fn collect(root: &Path, warnings: &mut Warnings) -> Result<Cpu> {
+    pub fn collect(root: &Path) -> Result<Cpu> {
         let cpuinfo = read(root.join("proc/cpuinfo"))?;
 
         // Offline CPUs have no topology directory. CPUs sharing a core list the same siblings.
@@ -30,11 +30,8 @@ mod linux {
                 packages.extend(read(topology.join("physical_package_id")));
             }
         }
+        // Some containers hide it, which leaves sockets and physical cores unknown.
         if logical == 0 {
-            warnings.add(
-                "cpu",
-                "no topology in /sys; sockets and physical cores unknown",
-            );
             logical = fields(&cpuinfo, "processor").count();
         }
         if logical == 0 {
@@ -105,7 +102,7 @@ mod linux {
                 let package = if core < 2 { "0\n" } else { "1\n" };
                 topology(root.path(), cpu, &format!("{core},{}\n", core + 4), package);
             }
-            let cpu = collect(root.path(), &mut Warnings::default()).unwrap();
+            let cpu = collect(root.path()).unwrap();
             assert_eq!(cpu.model.as_deref(), Some("Intel(R) Xeon(R) Gold"));
             assert_eq!(cpu.sockets, Some(2));
             assert_eq!(cpu.physical_cores, Some(4));
@@ -116,7 +113,7 @@ mod linux {
         fn arm_with_unknown_package() {
             let root = cpuinfo("processor : 0\nCPU implementer : 0x41\nCPU part : 0xd0c\n");
             topology(root.path(), 0, "0", "-1");
-            let cpu = collect(root.path(), &mut Warnings::default()).unwrap();
+            let cpu = collect(root.path()).unwrap();
             assert_eq!(cpu.model.as_deref(), Some("ARM Neoverse-N1"));
             assert_eq!(cpu.sockets, None);
             assert_eq!(cpu.physical_cores, Some(1));
@@ -125,11 +122,9 @@ mod linux {
         #[test]
         fn without_sysfs_only_logical_cores_are_known() {
             let root = cpuinfo("processor : 0\nprocessor : 1\n");
-            let mut warnings = Warnings::default();
-            let cpu = collect(root.path(), &mut warnings).unwrap();
+            let cpu = collect(root.path()).unwrap();
             assert_eq!(cpu.logical_cores, 2);
             assert_eq!(cpu.physical_cores, None);
-            assert_eq!(warnings.0.len(), 1);
         }
     }
 }

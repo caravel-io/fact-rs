@@ -37,7 +37,7 @@ facts! {
         /// container filesystems are left out, except when mounted at `/`.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub mounts: Option<BTreeMap<String, Mount>>,
-        /// Fixed physical disks by device name. Linux only for now.
+        /// Fixed physical disks by device name. Linux only: empty on other systems.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub disks: Option<BTreeMap<String, Disk>>,
         /// What the firmware says about the machine.

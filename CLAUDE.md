@@ -44,9 +44,9 @@ and jq. CI runs it, and runs the tests on Linux, macOS and Windows.
 - What every system has must not be an `Option`: users then need not handle null. Give it a
   sensible value where a system has none (`localhost`, `rolling`), or omit its section if it
   cannot be read. Keep `Option` for what can really be absent.
-- Collecting never fails. Omit a section that cannot be read, with a warning. If a single
-  value cannot be read, keep its key as `null` and warn. If a value does not apply to the
-  system, it is `null` without a warning.
+- Collecting never fails. Omit a section that cannot be read, with a warning. A warning
+  means that something is really wrong (owner, 2026-12-26). What does not apply to a system, is
+  not supported on it, or needs root, is `null` or empty without one.
 - Built-in facts read the system natively. Do not run external programs or make network
   requests. Only custom facts run programs.
 - Do not add a crate for a single piece of information, or anything that needs an uncommon

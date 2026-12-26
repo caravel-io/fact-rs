@@ -91,7 +91,7 @@ mod linux {
         {
             return virt("vm", Some("wsl"));
         }
-        let hardware = crate::hardware::linux(root, &mut Warnings::default()).ok();
+        let hardware = crate::hardware::linux(root);
         if let Some(found) = hardware.as_ref().and_then(super::from_hardware) {
             return found;
         }
@@ -229,7 +229,6 @@ fn timezone(root: &std::path::Path) -> Option<String> {
 #[cfg(not(target_os = "linux"))]
 pub fn collect(_: &mut Warnings) -> Result<System> {
     let boot_time = sysinfo::System::boot_time().map_err(|e| e.to_string())?;
-    // Its warnings are already reported by the hardware section.
     let virtualization = crate::hardware::collect(&mut Warnings::default())
         .ok()
         .map(|h| from_hardware(&h).unwrap_or_else(|| virt("physical", None)))

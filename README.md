@@ -43,7 +43,10 @@ Run as root or an administrator for complete results.
 `src/facts.rs` describes each value.
 
 - A section that cannot be read is omitted, with a warning.
-- A single value that cannot be read, or does not apply to the system, is `null`.
+- What every system has is never `null`: all of `os` except `version_minor` and `codename`, all of
+  `kernel`, `network.hostname` and `fqdn`, `system.boot_time`, `selinux`, `apparmor` and
+  `fips_enabled`. If one cannot be read, its section is omitted.
+- Any other value that cannot be read, or does not apply to the system, is `null`.
 - Not available yet: `disks` and `cpu.sockets` on macOS and Windows. Swap is null on
   macOS, which resizes it constantly.
 - Values that change all the time, such as free memory and load, are left out on purpose.

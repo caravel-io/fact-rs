@@ -10,9 +10,9 @@
 //! ```
 //!
 //! Collecting never fails. A section that cannot be read is omitted (`None`) and a
-//! single value that cannot be read is null; [`Collected::warnings`] says why. A value
-//! that does not apply to the system, such as SELinux on macOS, is null without a
-//! warning. No external programs are run and no network requests are made.
+//! single value that cannot be read is null; [`Collected::warnings`] says why. What every
+//! system has, such as a host name, is never null. A value that does not apply to the system,
+//! such as swap on macOS, is null without a warning. No external programs are run and no network requests are made.
 //!
 //! Run as root (or an administrator) for complete results: Linux only lets root read
 //! hardware serial numbers.
@@ -186,10 +186,11 @@ mod tests {
         assert!(facts.cpu.as_ref().expect("cpu").logical_cores > 0);
         assert!(facts.memory.as_ref().expect("memory").total_bytes > 1 << 26);
         let network = facts.network.as_ref().expect("network");
-        assert!(network.hostname.is_some());
+        assert!(!network.hostname.is_empty() && network.fqdn.starts_with(&network.hostname));
+        assert!(!os.family.is_empty() && !os.version_major.is_empty());
         assert!(!network.interfaces.is_empty());
         assert!(!facts.mounts.as_ref().expect("mounts").is_empty());
-        assert!(facts.system.as_ref().expect("system").boot_time.unwrap() > 1_000_000_000);
+        assert!(facts.system.as_ref().expect("system").boot_time > 1_000_000_000);
 
         let json = serde_json::to_string(&facts).unwrap();
         assert_eq!(serde_json::from_str::<Facts>(&json).unwrap(), facts);
@@ -203,6 +204,6 @@ mod tests {
         };
         let json = serde_json::to_value(&facts).unwrap();
         assert!(json.get("network").is_none());
-        assert!(json["system"].as_object().unwrap()["selinux"].is_null());
+        assert!(json["system"].as_object().unwrap()["timezone"].is_null());
     }
 }

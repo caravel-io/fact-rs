@@ -24,11 +24,11 @@ fn parse_os_release(text: &str) -> Os {
     let id_like: Vec<String> = get("ID_LIKE")
         .map(|s| s.split_whitespace().map(str::to_string).collect())
         .unwrap_or_default();
-    let version = get("VERSION_ID");
-    let (version_major, version_minor) = split_version(version.as_deref());
+    let version = get("VERSION_ID").unwrap_or_else(|| "rolling".into());
+    let (version_major, version_minor) = split_version(&version);
     let name = get("NAME").unwrap_or_else(|| "Linux".into());
     Os {
-        family: family(&id, &id_like),
+        family: family(&id, &id_like).unwrap_or(&id).to_string(),
         pretty_name: get("PRETTY_NAME").unwrap_or_else(|| name.clone()),
         name,
         id,
@@ -59,7 +59,7 @@ fn unquote(value: &str) -> String {
 }
 
 #[cfg(target_os = "linux")]
-fn family(id: &str, id_like: &[String]) -> Option<String> {
+fn family(id: &str, id_like: &[String]) -> Option<&'static str> {
     std::iter::once(id)
         .chain(id_like.iter().map(String::as_str))
         .find_map(|id| match id {
@@ -72,30 +72,28 @@ fn family(id: &str, id_like: &[String]) -> Option<String> {
             "gentoo" => Some("gentoo"),
             _ => None,
         })
-        .map(str::to_string)
 }
 
 #[cfg(any(unix, test))]
-fn split_version(version: Option<&str>) -> (Option<String>, Option<String>) {
-    let mut parts = version.unwrap_or_default().split('.');
-    let mut next = || parts.next().filter(|p| !p.is_empty()).map(str::to_string);
-    (next(), next())
+fn split_version(version: &str) -> (String, Option<String>) {
+    let mut parts = version.split('.');
+    let major = parts.next().unwrap_or_default().to_string();
+    let minor = parts.next().filter(|p| !p.is_empty());
+    (major, minor.map(str::to_string))
 }
 
 #[cfg(target_os = "macos")]
-pub fn collect(warnings: &mut Warnings) -> Result<Os> {
-    let version = sysinfo::System::os_version()
-        .map_err(|e| warnings.add("os.version", e.to_string()))
-        .ok();
+pub fn collect(_: &mut Warnings) -> Result<Os> {
+    let version = sysinfo::System::os_version().map_err(|e| e.to_string())?;
     Ok(macos(version))
 }
 
 #[cfg(any(target_os = "macos", test))]
-fn macos(version: Option<String>) -> Os {
-    let (version_major, version_minor) = split_version(version.as_deref());
-    let release = match (version_major.as_deref(), version_minor.as_deref()) {
-        (Some("10"), Some(minor)) => format!("10.{minor}"),
-        (major, _) => major.unwrap_or_default().to_string(),
+fn macos(version: String) -> Os {
+    let (version_major, version_minor) = split_version(&version);
+    let release = match (version_major.as_str(), version_minor.as_deref()) {
+        ("10", Some(minor)) => format!("10.{minor}"),
+        (major, _) => major.to_string(),
     };
     let codename = include_str!("../data/macos_versions.txt")
         .lines()
@@ -103,14 +101,11 @@ fn macos(version: Option<String>) -> Os {
         .find(|(k, _)| *k == release)
         .map(|(_, name)| name.to_string());
     Os {
-        family: Some("darwin".into()),
+        family: "darwin".into(),
         id: "macos".into(),
         id_like: vec![],
         name: "macOS".into(),
-        pretty_name: match &version {
-            Some(v) => format!("macOS {v}"),
-            None => "macOS".into(),
-        },
+        pretty_name: format!("macOS {version}"),
         version,
         version_major,
         version_minor,
@@ -132,24 +127,19 @@ pub fn windows_version() -> Option<String> {
 }
 
 #[cfg(windows)]
-pub fn collect(warnings: &mut Warnings) -> Result<Os> {
+pub fn collect(_: &mut Warnings) -> Result<Os> {
     use crate::util::registry;
     let product = registry(CURRENT_VERSION, "ProductName")
         .ok_or("no Windows version information in the registry")?;
-    let version = windows_version();
-    if version.is_none() {
-        warnings.add("os.version", "no version number in the registry");
-    }
+    let version = windows_version().ok_or("no version number in the registry")?;
     let codename = registry(CURRENT_VERSION, "DisplayVersion");
     Ok(windows(&product, version, codename))
 }
 
 #[cfg(any(windows, test))]
-fn windows(product: &str, version: Option<String>, codename: Option<String>) -> Os {
-    let build: u32 = version
-        .as_deref()
-        .and_then(|v| v.rsplit('.').next()?.parse().ok())
-        .unwrap_or(0);
+fn windows(product: &str, version: String, codename: Option<String>) -> Os {
+    let mut parts = version.rsplit('.');
+    let build: u32 = parts.next().and_then(|b| b.parse().ok()).unwrap_or(0);
     // Windows 11 still calls itself Windows 10 in the registry.
     let product = if build >= 22000 {
         product.replacen("Windows 10", "Windows 11", 1)
@@ -160,9 +150,11 @@ fn windows(product: &str, version: Option<String>, codename: Option<String>) -> 
     let version_major = product
         .split_whitespace()
         .find(|word| word.starts_with(|c: char| c.is_ascii_digit()))
-        .map(str::to_string);
+        .or_else(|| version.split('.').next())
+        .unwrap_or_default()
+        .to_string();
     Os {
-        family: Some("windows".into()),
+        family: "windows".into(),
         id: "windows".into(),
         id_like: vec![],
         name: "Windows".into(),
@@ -185,54 +177,51 @@ mod tests {
             "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\n\
              VERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\n",
         );
-        assert_eq!(os.family.as_deref(), Some("debian"));
-        assert_eq!(os.version.as_deref(), Some("24.04"));
-        assert_eq!(os.version_major.as_deref(), Some("24"));
+        assert_eq!(os.family, "debian");
+        assert_eq!(os.version, "24.04");
+        assert_eq!(os.version_major, "24");
         assert_eq!(os.version_minor.as_deref(), Some("04"));
         assert_eq!(os.pretty_name, "Ubuntu 24.04.1 LTS");
 
         let os = parse_os_release("ID='rocky'\nID_LIKE=\"rhel centos fedora\"\nVERSION_ID=9.4");
         assert_eq!(os.id, "rocky");
-        assert_eq!(os.family.as_deref(), Some("redhat"));
+        assert_eq!(os.family, "redhat");
         assert_eq!(os.id_like, ["rhel", "centos", "fedora"]);
 
         let os = parse_os_release("NAME=\"A \\\"B\\\"\"\n# ID=no\n");
         assert_eq!(os.id, "linux");
         assert_eq!(os.name, "A \"B\"");
-        assert_eq!(os.version, None);
-        assert_eq!(os.version_major, None);
+        assert_eq!(os.family, "linux");
+        assert_eq!(os.version, "rolling");
+        assert_eq!(os.version_major, "rolling");
+        assert_eq!(os.version_minor, None);
+
+        let os = parse_os_release("ID=myos\nID_LIKE=other");
+        assert_eq!(os.family, "myos");
     }
 
     #[test]
     fn macos_versions() {
-        let os = macos(Some("15.4.1".into()));
-        assert_eq!(os.version_major.as_deref(), Some("15"));
+        let os = macos("15.4.1".into());
+        assert_eq!(os.version_major, "15");
         assert_eq!(os.version_minor.as_deref(), Some("4"));
         assert_eq!(os.codename.as_deref(), Some("Sequoia"));
         assert_eq!(
-            macos(Some("10.15.7".into())).codename.as_deref(),
+            macos("10.15.7".into()).codename.as_deref(),
             Some("Catalina")
         );
-        assert_eq!(macos(Some("99.0".into())).codename, None);
+        assert_eq!(macos("99.0".into()).codename, None);
     }
 
     #[test]
     fn windows_versions() {
-        let os = windows(
-            "Windows 10 Pro",
-            Some("10.0.26200".into()),
-            Some("25H2".into()),
-        );
+        let os = windows("Windows 10 Pro", "10.0.26200".into(), Some("25H2".into()));
         assert_eq!(os.pretty_name, "Windows 11 Pro");
-        assert_eq!(os.version_major.as_deref(), Some("11"));
+        assert_eq!(os.version_major, "11");
         assert_eq!(os.codename.as_deref(), Some("25H2"));
-        let os = windows("Windows 10 Pro", Some("10.0.19045".into()), None);
-        assert_eq!(os.version_major.as_deref(), Some("10"));
-        let os = windows(
-            "Windows Server 2022 Standard",
-            Some("10.0.20348".into()),
-            None,
-        );
-        assert_eq!(os.version_major.as_deref(), Some("2022"));
+        let os = windows("Windows 10 Pro", "10.0.19045".into(), None);
+        assert_eq!(os.version_major, "10");
+        let os = windows("Windows Server 2022 Standard", "10.0.20348".into(), None);
+        assert_eq!(os.version_major, "2022");
     }
 }

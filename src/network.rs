@@ -4,12 +4,13 @@ use std::net::IpAddr;
 
 pub fn collect(warnings: &mut Warnings) -> Result<Network> {
     let (hostname, domain) = names();
-    if hostname.is_none() {
+    let hostname = hostname.unwrap_or_else(|| {
         warnings.add("network.hostname", "the system has no host name");
-    }
-    let fqdn = match (&hostname, &domain) {
-        (Some(h), Some(d)) => Some(format!("{h}.{d}")),
-        _ => None,
+        "localhost".into()
+    });
+    let fqdn = match &domain {
+        Some(domain) => format!("{hostname}.{domain}"),
+        None => hostname.clone(),
     };
 
     let all = netdev::get_interfaces();
@@ -179,7 +180,8 @@ fn names() -> (Option<String>, Option<String>) {
 #[cfg(unix)]
 fn names_from(node: &str, hosts: &str, resolv: &str) -> (Option<String>, Option<String>) {
     let node = node.trim_end_matches('.');
-    if node.is_empty() {
+    // Linux says "(none)" until a name is set.
+    if node.is_empty() || node == "(none)" {
         return (None, None);
     }
     let Some((host, domain)) = node.split_once('.') else {
@@ -236,6 +238,7 @@ mod tests {
             assert_eq!(domain.as_deref(), expected, "{node}");
         }
         assert_eq!(names_from("", "", ""), (None, None));
+        assert_eq!(names_from("(none)", hosts, resolv), (None, None));
     }
 
     #[test]

@@ -55,8 +55,9 @@ facts! {
 
     /// The operating system or distribution.
     Os {
-        /// `debian`, `redhat`, `suse`, `alpine`, `arch`, `gentoo`, `darwin` or `windows`.
-        pub family: Option<String>,
+        /// `debian`, `redhat`, `suse`, `alpine`, `arch`, `gentoo`, `darwin` or `windows`; for
+        /// any other distribution its `id`.
+        pub family: String,
         /// `ubuntu`, `rocky`, `macos`, `windows`...
         pub id: String,
         /// Related distributions, closest first (Linux).
@@ -65,10 +66,11 @@ facts! {
         pub name: String,
         /// Name and version for people. The only place Ubuntu shows its point release.
         pub pretty_name: String,
-        /// `24.04`, `9.4`, `15.4.1`, `10.0.26200`.
-        pub version: Option<String>,
-        /// `24`, `9`, `15`; on Windows the product version, `11` or `2022`.
-        pub version_major: Option<String>,
+        /// `24.04`, `9.4`, `15.4.1`, `10.0.26200`; `rolling` for distributions without one.
+        pub version: String,
+        /// `24`, `9`, `15`; on Windows the product version, `11` or `2022`. `rolling` like
+        /// `version`.
+        pub version_major: String,
         /// `04`, `4`, `4`; null on Windows and where there is none.
         pub version_minor: Option<String>,
         /// `noble`, `Sequoia`; on Windows the feature update, `25H2`.
@@ -80,7 +82,7 @@ facts! {
         /// `linux`, `darwin` or `windows`.
         pub name: String,
         /// `6.8.0-45-generic`, `25.6.0`, `10.0.26100`.
-        pub release: Option<String>,
+        pub release: String,
         /// Machine architecture: `x86_64`, `aarch64`, `x86`, `arm` or the system's own name.
         pub arch: String,
     }
@@ -107,12 +109,12 @@ facts! {
 
     /// Names, addresses and interfaces.
     Network {
-        /// The short name, without a domain.
-        pub hostname: Option<String>,
+        /// The short name, without a domain. `localhost` if the system has no name.
+        pub hostname: String,
         /// The DNS domain, from the host name, `/etc/hosts` or `/etc/resolv.conf`.
         pub domain: Option<String>,
-        /// Null when the domain is unknown.
-        pub fqdn: Option<String>,
+        /// The host name with the domain, or alone when the domain is unknown.
+        pub fqdn: String,
         /// The address used for the default route.
         pub default_ipv4: Option<DefaultRoute>,
         /// The same for IPv6.
@@ -194,7 +196,7 @@ facts! {
     /// How the system is set up and managed.
     System {
         /// Seconds since the Unix epoch.
-        pub boot_time: Option<u64>,
+        pub boot_time: u64,
         /// `America/Los_Angeles`; on Windows its own name, `Pacific Standard Time`.
         pub timezone: Option<String>,
         /// `systemd`, `openrc`, `launchd` or `scm`. Null in most containers.
@@ -203,12 +205,12 @@ facts! {
         pub package_manager: Option<String>,
         /// Whether this is a physical machine, a virtual machine or a container.
         pub virtualization: Virtualization,
-        /// `enforcing`, `permissive` or `disabled`. Linux only.
-        pub selinux: Option<String>,
-        /// Whether AppArmor is enabled. Linux only.
-        pub apparmor: Option<bool>,
-        /// Linux and Windows only.
-        pub fips_enabled: Option<bool>,
+        /// `enforcing`, `permissive` or `disabled`, as it is on systems without it.
+        pub selinux: String,
+        /// Whether AppArmor is enabled.
+        pub apparmor: bool,
+        /// Whether the system is in FIPS mode. False on macOS, which has no such mode.
+        pub fips_enabled: bool,
     }
 
     /// What the system runs on.

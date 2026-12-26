@@ -5,7 +5,7 @@ pub fn collect(_: &mut Warnings) -> Result<Kernel> {
     let uname = rustix::system::uname();
     Ok(Kernel {
         name: uname.sysname().to_string_lossy().to_ascii_lowercase(),
-        release: Some(uname.release().to_string_lossy().into_owned()),
+        release: uname.release().to_string_lossy().into_owned(),
         arch: util::arch(&uname.machine().to_string_lossy()),
     })
 }
@@ -19,7 +19,7 @@ pub fn collect(_: &mut Warnings) -> Result<Kernel> {
     );
     Ok(Kernel {
         name: "windows".into(),
-        release: crate::os::windows_version(),
+        release: crate::os::windows_version().ok_or("no version number in the registry")?,
         arch: util::arch(arch.as_deref().unwrap_or(std::env::consts::ARCH)),
     })
 }

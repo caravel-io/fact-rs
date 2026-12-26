@@ -1,8 +1,8 @@
 use crate::{Hardware, Result, System, Virtualization, Warnings};
 
 #[cfg(target_os = "linux")]
-pub fn collect(warnings: &mut Warnings) -> Result<System> {
-    Ok(linux::collect(std::path::Path::new("/"), warnings))
+pub fn collect(_: &mut Warnings) -> Result<System> {
+    linux::collect(std::path::Path::new("/"))
 }
 
 #[cfg(target_os = "linux")]
@@ -11,17 +11,16 @@ mod linux {
     use crate::util::read;
     use std::path::Path;
 
-    pub fn collect(root: &Path, warnings: &mut Warnings) -> System {
+    pub fn collect(root: &Path) -> Result<System> {
         let exists = |path: &str| root.join(path).exists();
         let text = |path: &str| read(root.join(path)).ok();
 
-        let boot_time = text("proc/stat").and_then(|stat| {
-            let line = stat.lines().find_map(|l| l.strip_prefix("btime "))?;
-            line.trim().parse().ok()
-        });
-        if boot_time.is_none() {
-            warnings.add("system.boot_time", "no boot time in /proc/stat");
-        }
+        let boot_time = text("proc/stat")
+            .and_then(|stat| {
+                let line = stat.lines().find_map(|l| l.strip_prefix("btime "))?;
+                line.trim().parse().ok()
+            })
+            .ok_or("no boot time in /proc/stat")?;
 
         let service_manager = if exists("run/systemd/system") {
             Some("systemd")
@@ -53,16 +52,16 @@ mod linux {
             None => "disabled",
         };
 
-        System {
+        Ok(System {
             boot_time,
             timezone: super::timezone(root),
             service_manager: service_manager.map(str::to_string),
             package_manager,
             virtualization: virtualization(root),
-            selinux: Some(selinux.to_string()),
-            apparmor: Some(text("sys/module/apparmor/parameters/enabled").as_deref() == Some("Y")),
-            fips_enabled: Some(text("proc/sys/crypto/fips_enabled").as_deref() == Some("1")),
-        }
+            selinux: selinux.to_string(),
+            apparmor: text("sys/module/apparmor/parameters/enabled").as_deref() == Some("Y"),
+            fips_enabled: text("proc/sys/crypto/fips_enabled").as_deref() == Some("1"),
+        })
     }
 
     fn virtualization(root: &Path) -> Virtualization {
@@ -148,16 +147,14 @@ mod linux {
                 root.path().join("etc/localtime"),
             )
             .unwrap();
-            let mut warnings = Warnings::default();
-            let system = collect(root.path(), &mut warnings);
-            assert!(warnings.0.is_empty());
-            assert_eq!(system.boot_time, Some(1766600000));
+            let system = collect(root.path()).unwrap();
+            assert_eq!(system.boot_time, 1766600000);
             assert_eq!(system.timezone.as_deref(), Some("Europe/Oslo"));
             assert_eq!(system.service_manager.as_deref(), Some("systemd"));
             assert_eq!(system.package_manager.as_deref(), Some("dnf"));
-            assert_eq!(system.selinux.as_deref(), Some("enforcing"));
-            assert_eq!(system.apparmor, Some(false));
-            assert_eq!(system.fips_enabled, Some(true));
+            assert_eq!(system.selinux, "enforcing");
+            assert!(!system.apparmor);
+            assert!(system.fips_enabled);
         }
 
         #[test]
@@ -230,10 +227,8 @@ fn timezone(root: &std::path::Path) -> Option<String> {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn collect(warnings: &mut Warnings) -> Result<System> {
-    let boot_time = sysinfo::System::boot_time()
-        .map_err(|e| warnings.add("system.boot_time", e.to_string()))
-        .ok();
+pub fn collect(_: &mut Warnings) -> Result<System> {
+    let boot_time = sysinfo::System::boot_time().map_err(|e| e.to_string())?;
     // Its warnings are already reported by the hardware section.
     let virtualization = crate::hardware::collect(&mut Warnings::default())
         .ok()
@@ -242,6 +237,8 @@ pub fn collect(warnings: &mut Warnings) -> Result<System> {
     Ok(System {
         boot_time,
         virtualization,
+        // Only Linux has SELinux.
+        selinux: "disabled".into(),
         ..platform()
     })
 }
@@ -271,7 +268,7 @@ fn platform() -> System {
             "TimeZoneKeyName",
         ),
         service_manager: Some("scm".into()),
-        fips_enabled: Some(fips.is_ok_and(|n| n != 0)),
+        fips_enabled: fips.is_ok_and(|n| n != 0),
         ..System::default()
     }
 }

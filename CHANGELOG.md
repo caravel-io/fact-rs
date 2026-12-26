@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 (2026-12-26)
+
+These are no longer optional, so they are never null:
+
+- `network.hostname`: `localhost` if the system has no name.
+- `network.fqdn`: the host name alone if the domain is unknown. It was null.
+- `os.family`: the distribution's `id` if it belongs to no known family. It was null.
+- `os.version` and `os.version_major`: `rolling` for distributions without a version. They
+  were null.
+- `kernel.release` and `system.boot_time`: their section is omitted if they cannot be read.
+- `system.selinux` is `disabled`, and `apparmor` and `fips_enabled` are false, on systems
+  without them. They were null.
+
 ## 0.2.1 (2026-12-25)
 
 No changes to the facts or the API.

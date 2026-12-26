@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 (2026-12-25)
+
+No changes to the facts or the API.
+
+- `factrs` no longer panics when standard error is closed.
+- An internal failure while reading a custom fact file is a warning instead of a panic.
+- Unsafe code is forbidden, and lints reject `unwrap` and similar outside tests.
+
 ## 0.2.0 (2026-12-25)
 
 A new payload and API. Nothing from 0.1 is kept for compatibility.

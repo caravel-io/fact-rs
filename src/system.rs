@@ -187,7 +187,7 @@ fn virt(kind: &str, platform: Option<&str>) -> Virtualization {
     }
 }
 
-/// Recognise a virtual machine by the hardware it claims to be.
+/// Recognize a virtual machine by the hardware it claims to be.
 fn from_hardware(hardware: &Hardware) -> Option<Virtualization> {
     let vendor = hardware.manufacturer.as_deref().unwrap_or_default();
     let product = hardware.product.as_deref().unwrap_or_default();

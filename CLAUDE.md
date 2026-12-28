@@ -11,7 +11,7 @@ facts for users.
 - `src/<section>.rs`: one collector per section (`os`, `cpu`, `network` and so on).
 - `src/custom.rs`: custom facts from YAML and JSON files and programs.
 - `src/main.rs`: the `factrs` command (`cli` feature, on by default).
-- `sample/`: anonymised sample data, not part of the published crate.
+- `sample/`: anonymized sample data, not part of the published crate.
 
 ## Commands
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released
+
+- A custom fact that is a link is read or run by its real path, which is the one that was checked. Somebody
+  who could change the link was able to swap the program in between.
+
 ## 0.3.1 (2026-12-26)
 
 A warning now means that something is wrong. These are silent:

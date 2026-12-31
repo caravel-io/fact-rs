@@ -105,17 +105,17 @@ fn files(dir: &Path) -> crate::Result<Vec<PathBuf>> {
 }
 
 fn load(file: &Path, timeout: Duration) -> crate::Result<Facts> {
-    check_trusted(file)?;
+    let real = check_trusted(file)?;
     let extension = file
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
-    let read = || std::fs::read_to_string(file).map_err(|e| e.to_string());
+    let read = || std::fs::read_to_string(&real).map_err(|e| e.to_string());
     match extension.as_str() {
         "yaml" | "yml" => parse_yaml(&read()?),
         "json" | "jsonc" => parse_json(&read()?),
         _ => {
-            let command = command(file, &extension)
+            let command = command(&real, &extension)
                 .ok_or("is neither a .yaml, .yml, .json or .jsonc file nor executable")?;
             let output = run(command, timeout)?;
             if output.trim_start().starts_with(['{', '/']) {
@@ -218,9 +218,10 @@ fn without_comments(text: &str) -> String {
 }
 
 /// These run as root, so nobody else may be able to change the file, or swap it by
-/// changing a directory above it. Links are followed first.
+/// changing a directory above it. Links are followed first, and the path without links is returned: only
+/// that one was checked, as somebody else may be able to change a link.
 #[cfg(unix)]
-fn check_trusted(path: &Path) -> crate::Result<()> {
+fn check_trusted(path: &Path) -> crate::Result<PathBuf> {
     use std::os::unix::fs::MetadataExt;
     let real = path.canonicalize().map_err(|e| e.to_string())?;
     let me = rustix::process::geteuid().as_raw();
@@ -241,12 +242,12 @@ fn check_trusted(path: &Path) -> crate::Result<()> {
             ));
         }
     }
-    Ok(())
+    Ok(real)
 }
 
 #[cfg(not(unix))]
-fn check_trusted(_: &Path) -> crate::Result<()> {
-    Ok(())
+fn check_trusted(path: &Path) -> crate::Result<PathBuf> {
+    Ok(path.to_path_buf())
 }
 
 /// How to run `file`, if it can be run.
@@ -415,6 +416,22 @@ mod tests {
         let json = serde_json::to_value(&facts).unwrap();
         assert_eq!(json["role"], "web");
         assert_eq!(serde_json::from_value::<crate::Facts>(json).unwrap(), facts);
+    }
+
+    /// What was checked is what runs, also if somebody changes the link in between.
+    #[cfg(unix)]
+    #[test]
+    fn a_program_is_run_by_its_real_path() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let dir = tempfile::tempdir().unwrap();
+        let facts = dir.path().join("facts.d");
+        std::fs::create_dir(&facts).unwrap();
+        let real = dir.path().canonicalize().unwrap().join("real");
+        std::fs::write(&real, "#!/bin/sh\necho \"ran: $0\"\n").unwrap();
+        std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o755)).unwrap();
+        symlink(&real, facts.join("link")).unwrap();
+        let found = load(&facts.join("link"), Duration::from_secs(10)).unwrap();
+        assert_eq!(found["ran"], json!(real.display().to_string()));
     }
 
     #[test]

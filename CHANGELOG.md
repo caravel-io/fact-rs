@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released
+## 0.3.2 (2027-01-01)
 
 - A custom fact that is a link is read or run by its real path, which is the one that was checked. Somebody
   who could change the link was able to swap the program in between.
